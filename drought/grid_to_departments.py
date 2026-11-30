@@ -1,19 +1,31 @@
-"""Turn a drought grid into one value per department and month.
+"""Turn a drought grid into one value per area and month.
 
 The value is an area-weighted mean: every grid square counts by the share
-of the department that lies inside it.
+of the area that lies inside it.
 
-How to use it:
+The areas can be the 58 departments of Cameroon (key column "shapeName",
+the default) or the FEWS NET areas of the benchmark (key column "fnid").
+The name of the file and of the functions comes from the departments, the
+first use.
+
+How to use it (paths relative to the folder drought/):
 
     import xarray as xr
     import geopandas as gpd
     from grid_to_departments import make_weights, department_means
 
-    spei = xr.open_mfdataset("data/raw/SPEI1_*.nc", combine="nested", concat_dim="time")
-    departments = gpd.read_file("repo/rptu-csml-2026/data/boundaries/cmr_adm2_58.geojson")
+    spei = xr.open_mfdataset("../../data/raw/CM/SPEI1_*.nc", combine="nested", concat_dim="time")
 
-    weights = make_weights(spei, departments)             # once per grid
-    table = department_means(spei, "SPEI1", weights)      # once per index
+    # departments
+    departments = gpd.read_file("../data/boundaries/cmr_adm2_58.geojson")
+    weights = make_weights(spei, departments)                 # once per grid
+    table = department_means(spei, "SPEI1", weights)          # once per index
+
+    # FEWS NET areas
+    areas = gpd.read_file("../../data/task_set/areas_simplified.geojson")
+    cm = areas[areas["country_code"] == "CM"][["fnid", "geometry"]]
+    weights = make_weights(spei, cm, key="fnid")
+    table = department_means(spei, "SPEI1", weights, key="fnid")
 """
 
 import geopandas as gpd
@@ -49,10 +61,12 @@ def make_weights(ds, departments, key="shapeName"):
     """Steps A, B and C: find the weight of every grid square in every department.
 
     ds          - the grid dataset, with the coordinates "lat" and "lon"
-    departments - table of the departments, with the columns "key" and "geometry"
+    departments - table of the areas, with the column named by key and "geometry"
+    key         - name of the column that identifies an area:
+                  "shapeName" for the departments (default), "fnid" for FEWS NET areas
 
-    Returns a table with one row per piece (one square inside one department):
-    lat, lon, key, area_km2, weight.
+    Returns a table with one row per piece (one square inside one area):
+    lat, lon, the key column, area_km2, weight.
     The weights of one department add up to 1.
 
     The weights depend only on the grid and the borders, not on the month or
@@ -81,15 +95,16 @@ def make_weights(ds, departments, key="shapeName"):
     return pieces[["lat", "lon", key, "area_km2", "weight"]]
 
 
-def department_means(ds, var, weights, key = "shapeName"):
-    """Step D: the area-weighted mean per department and month.
+def department_means(ds, var, weights, key="shapeName"):
+    """Step D: the area-weighted mean per area and month.
 
     ds      - the grid dataset
     var     - name of the data variable in ds, for example "SPEI1" or "SPI1"
     weights - the table from make_weights, made for the same grid
+    key     - the same key column as in make_weights ("shapeName" or "fnid")
 
-    Returns a table with one row per department and month: key, time, var.
-    If a department has no data at all in a month, the value is NaN.
+    Returns a table with one row per area and month: the key column, time, var.
+    If an area has no data at all in a month, the value is NaN.
     """
     # the grid as a table: one row for every square in every month
     values = ds[var].to_dataframe().reset_index()
