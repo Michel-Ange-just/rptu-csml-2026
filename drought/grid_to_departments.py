@@ -45,14 +45,14 @@ def to_square(ds, half):
     return gpd.GeoDataFrame({"lat": latitudes, "lon": longitudes}, geometry=boxes, crs="EPSG:4326")
 
 
-def make_weights(ds, departments):
+def make_weights(ds, departments, key="shapeName"):
     """Steps A, B and C: find the weight of every grid square in every department.
 
     ds          - the grid dataset, with the coordinates "lat" and "lon"
-    departments - table of the departments, with the columns "shapeName" and "geometry"
+    departments - table of the departments, with the columns "key" and "geometry"
 
     Returns a table with one row per piece (one square inside one department):
-    lat, lon, shapeName, area_km2, weight.
+    lat, lon, key, area_km2, weight.
     The weights of one department add up to 1.
 
     The weights depend only on the grid and the borders, not on the month or
@@ -73,22 +73,22 @@ def make_weights(ds, departments):
     pieces["area_km2"] = pieces.to_crs("EPSG:6933").area / 1e6
 
     # total area of the department, written into every row of that department
-    total = pieces.groupby("shapeName")["area_km2"].transform("sum")
+    total = pieces.groupby(key)["area_km2"].transform("sum")
 
     # share of the department that lies in this piece
     pieces["weight"] = pieces["area_km2"] / total
 
-    return pieces[["lat", "lon", "shapeName", "area_km2", "weight"]]
+    return pieces[["lat", "lon", key, "area_km2", "weight"]]
 
 
-def department_means(ds, var, weights):
+def department_means(ds, var, weights, key = "shapeName"):
     """Step D: the area-weighted mean per department and month.
 
     ds      - the grid dataset
     var     - name of the data variable in ds, for example "SPEI1" or "SPI1"
     weights - the table from make_weights, made for the same grid
 
-    Returns a table with one row per department and month: shapeName, time, var.
+    Returns a table with one row per department and month: key, time, var.
     If a department has no data at all in a month, the value is NaN.
     """
     # the grid as a table: one row for every square in every month
@@ -104,9 +104,9 @@ def department_means(ds, var, weights):
     joined["valid_weight"] = joined["weight"].where(joined[var].notna(), 0)
 
     # one group per department and month, add up both columns
-    sums = joined.groupby(["shapeName", "time"])[["weighted", "valid_weight"]].sum().reset_index()
+    sums = joined.groupby([key, "time"])[["weighted", "valid_weight"]].sum().reset_index()
 
     # divide by the weights that were really used; 0 / 0 gives NaN, which means "no data"
     sums[var] = sums["weighted"] / sums["valid_weight"]
 
-    return sums[["shapeName", "time", var]]
+    return sums[[key, "time", var]]
