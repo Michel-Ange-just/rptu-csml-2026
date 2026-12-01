@@ -15,7 +15,7 @@ one grid square, like Mfoundi.
 
 | File | What it is |
 |---|---|
-| `grid_to_departments.py` | the functions `make_weights` and `department_means`. This is the file to use in your own code. |
+| `grid_to_areas.py` | the functions `make_weights` and `area_means`. This is the file to use in your own code. (Called `grid_to_departments.py` with `department_means` until 01.12.2026.) |
 | `all_countries.py` | `country_means`: runs the functions for one country of the benchmark (opens its grid files, cuts the grid to the country, all indexes at once) |
 | `department_means.ipynb` | explains the method step by step for the 58 departments, runs it for SPEI1 and SPI1, checks the result and saves the CSV |
 | `area_means.ipynb` | the same for the 96 FEWS NET areas of Cameroon, with checks, and a first test of `all_countries.py` |
@@ -25,7 +25,7 @@ one grid square, like Mfoundi.
 ```python
 import xarray as xr
 import geopandas as gpd
-from grid_to_departments import make_weights, department_means
+from grid_to_areas import make_weights, area_means
 
 # the grid: one file per month, stacked along time
 spei = xr.open_mfdataset("../../data/raw/CM/SPEI1_*.nc", combine="nested", concat_dim="time")
@@ -33,13 +33,13 @@ spei = xr.open_mfdataset("../../data/raw/CM/SPEI1_*.nc", combine="nested", conca
 # departments: the shared file in this repo
 departments = gpd.read_file("../data/boundaries/cmr_adm2_58.geojson")
 weights = make_weights(spei, departments)                     # once per grid
-table = department_means(spei, "SPEI1", weights)              # once per index
+table = area_means(spei, "SPEI1", weights)              # once per index
 
 # FEWS NET areas: Group 2's area file, Cameroon only
 areas = gpd.read_file("../../data/task_set/areas_simplified.geojson")
 cm = areas[areas["country_code"] == "CM"][["fnid", "geometry"]]
 weights = make_weights(spei, cm, key="fnid")
-table = department_means(spei, "SPEI1", weights, key="fnid")
+table = area_means(spei, "SPEI1", weights, key="fnid")
 ```
 
 For a whole country of the benchmark, `all_countries.py` does all of this in one call:
@@ -54,8 +54,8 @@ Otherwise, copy the files next to your code.
 
 | Function | Takes | Returns |
 |---|---|---|
-| `make_weights(ds, departments, key="shapeName")` | the grid, the table of areas, the name of the key column | one row per piece of a grid square inside an area: `lat`, `lon`, the key column, `area_km2`, `weight` |
-| `department_means(ds, var, weights, key="shapeName")` | the grid, the name of its data variable (for example `"SPEI1"`), the weights, the key column | one row per area and month: the key column, `time`, and the index |
+| `make_weights(ds, areas, key="shapeName")` | the grid, the table of areas, the name of the key column | one row per piece of a grid square inside an area: `lat`, `lon`, the key column, `area_km2`, `weight` |
+| `area_means(ds, var, weights, key="shapeName")` | the grid, the name of its data variable (for example `"SPEI1"`), the weights, the key column | one row per area and month: the key column, `time`, and the index |
 | `country_means(cc, areas, grid_dir, indices)` | country code, the area file, the folder above the country folders, list of indexes | one row per FEWS NET area and month: `fnid`, `country_code`, `month` (`YYYY-MM`), one column per index; and the weights |
 
 The weights depend only on the grid and the borders. If several indexes are on

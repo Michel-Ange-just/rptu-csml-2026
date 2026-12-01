@@ -1,6 +1,6 @@
 """Drought means per FEWS NET area and month, for one country at a time.
 
-Builds on grid_to_departments.py: for each country it opens the grid files,
+Builds on grid_to_areas.py: for each country it opens the grid files,
 cuts the grid to the country, computes the weights once and the
 area-weighted mean of every index.
 
@@ -24,7 +24,7 @@ column per index. If a country has no files yet, it returns (None, None).
 
 import glob
 import xarray as xr
-from grid_to_departments import make_weights, department_means
+from grid_to_areas import make_weights, area_means
 
 
 def open_index(grid_dir, cc, index):
@@ -66,7 +66,7 @@ def country_means(cc, areas, grid_dir, indices):
         if weights is None:
             weights = make_weights(ds, a, key="fnid")
 
-        t = department_means(ds, index, weights, key="fnid")
+        t = area_means(ds, index, weights, key="fnid")
         table = t if table is None else table.merge(t, on=["fnid", "time"])
 
     table["month"] = table["time"].dt.strftime("%Y-%m")
