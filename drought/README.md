@@ -16,9 +16,9 @@ one grid square, like Mfoundi.
 | File | What it is |
 |---|---|
 | `grid_to_areas.py` | the functions `make_weights` and `area_means`. This is the file to use in your own code. (Called `grid_to_departments.py` with `department_means` until 01.12.2026.) |
-| `all_countries.py` | `country_means`: runs the functions for one country of the benchmark (opens its grid files, cuts the grid to the country, all indexes at once) |
+| `all_countries.py` | runs the functions for the benchmark countries: `country_means` (one country: opens its grid files, cuts the grid to the country, all indexes at once), `all_means` (a list of countries, skips countries without files), `check_countries` (the checks, one row per country) |
 | `department_means.ipynb` | explains the method step by step for the 58 departments, runs it for SPEI1 and SPI1, checks the result and saves the CSV |
-| `area_means.ipynb` | the same for the 96 FEWS NET areas of Cameroon, with checks, and a first test of `all_countries.py` |
+| `area_means.ipynb` | the same for the 96 FEWS NET areas of Cameroon, with checks, and the test of `all_countries.py` (check table and exact comparison with the Cameroon result) |
 
 ## How to use the functions
 
@@ -42,11 +42,20 @@ weights = make_weights(spei, cm, key="fnid")
 table = area_means(spei, "SPEI1", weights, key="fnid")
 ```
 
-For a whole country of the benchmark, `all_countries.py` does all of this in one call:
+For the countries of the benchmark, `all_countries.py` does all of this in one call:
 
 ```python
-from all_countries import country_means
+from all_countries import country_means, all_means, check_countries
+
+# one country
 table, weights = country_means("CM", areas, "../../data/raw", ["SPI1", "SPEI1"])
+
+# all countries; countries without grid files are skipped with a message
+countries = ["AF", "CM", "ET", "GT", "HT", "KE", "MZ", "NG", "SO", "ZW"]
+table, weights = all_means(countries, areas, "../../data/raw", ["SPI1", "SPEI1"])
+
+# the checks, one row per country
+check_countries(table, weights, areas, ["SPI1", "SPEI1"])
 ```
 
 `from ... import ...` works when your notebook or script is in this folder.
@@ -56,7 +65,9 @@ Otherwise, copy the files next to your code.
 |---|---|---|
 | `make_weights(ds, areas, key="shapeName")` | the grid, the table of areas, the name of the key column | one row per piece of a grid square inside an area: `lat`, `lon`, the key column, `area_km2`, `weight` |
 | `area_means(ds, var, weights, key="shapeName")` | the grid, the name of its data variable (for example `"SPEI1"`), the weights, the key column | one row per area and month: the key column, `time`, and the index |
-| `country_means(cc, areas, grid_dir, indices)` | country code, the area file, the folder above the country folders, list of indexes | one row per FEWS NET area and month: `fnid`, `country_code`, `month` (`YYYY-MM`), one column per index; and the weights |
+| `country_means(cc, areas, grid_dir, indices)` | country code, the area file, the folder above the country folders, list of indexes | one row per FEWS NET area and month: `fnid`, `country_code`, `month` (`YYYY-MM`), one column per index; and the weights. `(None, None)` if the country has no files |
+| `all_means(countries, areas, grid_dir, indices)` | list of country codes, otherwise as `country_means` | the tables of all countries with files, joined into one; and their weights, with a column `country_code` |
+| `check_countries(table, weights, areas, indices)` | the results of `all_means`, the area file, list of indexes | one row per country: areas expected and found, months per area, duplicates, weight sums, coverage, missing values and values outside -3…3 per index |
 
 The weights depend only on the grid and the borders. If several indexes are on
 the same grid (SPI1 and SPEI1 are), compute the weights once and use them for all.
@@ -147,8 +158,10 @@ values, small areas, range of the values, and a map of one month.
   `areas_simplified.geojson` (borders moved by up to about 100 m). Group 2's
   exact `areas.geojson` is not available yet.
 - **SPI1 has missing values.** Departments: 8 (February 2019 in seven northern
-  departments, December 2008 in Faro). FEWS NET areas: 18. In those months no
-  square of the area had a value.
+  departments, December 2008 in Faro). FEWS NET areas: 18, mostly February 2019
+  in the north, but also single months in 1999, 2008, 2013, 2017 and 2025; one
+  small area (`CM2020C3010206`) has 4 of them. In those months no square of the
+  area had a value.
 - **Little data:** a mean is given as long as at least one square of the
   area has a value. 66 SPI1 department results are based on less than half of
   their department, all in the north.
