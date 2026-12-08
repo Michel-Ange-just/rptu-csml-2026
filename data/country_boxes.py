@@ -1,17 +1,17 @@
 import geopandas as gpd
 from pathlib import Path
-import os
 
-# Set directory
-os.chdir(os.path.dirname(os.path.abspath(__file__)))
+# Folder of this script (data/). All paths are built from it, so the script
+# works from any folder and does not change the working directory.
+DATA_DIR = Path(__file__).resolve().parent
 
-# Find the GeoJSON file in your project
-files = list(Path(".").rglob("areas_simplified.geojson"))
+# The area file sits next to this script. (No search through data/: that would
+# also go through the thousands of .nc files in data/raw.)
+file_path = DATA_DIR / "areas_simplified.geojson"
 
-if not files:
-    print("GeoJSON file not found!")
+if not file_path.exists():
+    print("GeoJSON file not found:", file_path)
 else:
-    file_path = files[0]
     print("Found file:", file_path)
 
     # Load the file
@@ -38,5 +38,5 @@ else:
     print(bounds)
 
     # Save
-    gdf10.to_file("country_areas", driver="GeoJSON") # Precise country boundaries
-    bounds.to_csv("country_boundaries.csv") # Boundary boxes (used for Copernicus data)
+    gdf10.to_file(DATA_DIR / "country_areas", driver="GeoJSON") # Precise country boundaries
+    bounds.to_csv(DATA_DIR / "country_boundaries.csv") # Boundary boxes (used for Copernicus data)
