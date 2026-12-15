@@ -1,4 +1,4 @@
-﻿import numpy as np
+import numpy as np
 import pandas as pd
 
 PHASE_COLS = ["p1", "p2", "p3", "p4", "p5"]
